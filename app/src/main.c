@@ -32,6 +32,11 @@ int main(void)
 	snprintf(line, sizeof(line), "[app] starting dummy-device fw %s\r\n", version);
 	console_write(line);
 
+	err = test_api_start();
+	if (err) {
+		LOG_ERR("test api: %d", err);
+	}
+
 	snprintf(line, sizeof(line), "dummy-device ready (fw %s)\r\n" LINE_SHELL_PROMPT, version);
 	console_write(line);
 	return 0;

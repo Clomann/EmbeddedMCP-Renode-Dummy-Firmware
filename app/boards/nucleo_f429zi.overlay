@@ -1,6 +1,21 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-/* The console stays on usart3 (the board's default). */
+/* The console stays on usart3 (the board's default). The test API is on usart2: Renode's
+ * STM32F4 model has no usart6. PD5/PD6, because PA2 is the Ethernet MDIO pin on this board;
+ * Renode ignores pins anyway.
+ */
+/ {
+	chosen {
+		dummy,test-api = &usart2;
+	};
+};
+
+&usart2 {
+	pinctrl-0 = <&usart2_tx_pd5 &usart2_rx_pd6>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
 
 /* The board enables usart6 (Arduino header); Renode doesn't model it, and nothing uses it. */
 &usart6 {

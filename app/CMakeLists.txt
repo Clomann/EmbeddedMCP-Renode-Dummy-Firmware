@@ -9,4 +9,5 @@ target_sources(app PRIVATE
   src/device.c
   src/line_shell.c
   src/console.c
+  src/test_api.c
 )

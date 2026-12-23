@@ -7,4 +7,7 @@
 int console_start(void);
 void console_write(const char *text);
 
+/* Test API UART (FR-API). */
+int test_api_start(void);
+
 #endif

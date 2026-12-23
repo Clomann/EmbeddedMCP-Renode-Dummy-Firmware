@@ -1,16 +1,18 @@
 *** Comments ***
 Renode smoke test (SR-CI-1): boot through MCUboot, banner, the console, the test API and (tag
-tap) one REST call. A reply follows the previous prompt on the same line, so the keywords allow
-"> " before it.
+tap) REST and the update. A reply follows the previous prompt on the same line, so the keywords
+allow "> " before it. The update installs the build's own signed image: the version stays, but
+the image goes the whole way, from the upload to MCUboot's copy.
 
     renode-test renode/smoke.robot --exclude tap --variable HEX:$PWD/build/merged_nucleo_f429zi_stm32f429xx.hex
-    renode/smoke-with-tap.sh --variable HEX:...    # with REST: needs root and a TAP device
+    renode/smoke-with-tap.sh --variable HEX:... --variable UPDATE:...    # with REST: needs root and a TAP device
 
 *** Settings ***
 Library             ${CURDIR}/rest_client.py
 
 *** Variables ***
 ${HEX}              ${CURDIR}/../build/merged_nucleo_f429zi_stm32f429xx.hex
+${UPDATE}           ${CURDIR}/../build/app/zephyr/zephyr.signed.bin
 ${VERSION}          0.1.0
 ${URL}              http://192.0.2.1
 
@@ -80,3 +82,33 @@ Answers REST
     Should Be Equal    ${reply}    404 {"error": "no such resource /api/nope"}
     ${reply}=    Http Request    PUT    ${URL}/api/mode    {"mode": "idle"
     Should Be Equal    ${reply}    400 {"error": "invalid JSON"}
+
+Updates Over REST
+    [Tags]    tap
+    Boot    network=${True}
+    ${reply}=    Http Request    PUT    ${URL}/api/mode    {"mode": "measure"}
+    ${reply}=    Http Request    GET    ${URL}/iap/prepare
+    Should Be Equal    ${reply}    200 {"ok": false, "reason": "logger_running"}
+    ${reply}=    Http Request    PUT    ${URL}/api/mode    {"mode": "idle"}
+
+    # a corrupted image fails the check after the upload
+    ${reply}=    Http Request    GET    ${URL}/iap/prepare
+    Should Be Equal    ${reply}    200 {"ok": true, "reason": "slot_erased"}
+    ${reply}=    Upload    ${URL}/iap/upload    ${UPDATE}    corrupt=${True}
+    Should Be Equal    ${reply}    200 {"ok": true}
+    ${reply}=    Http Request    GET    ${URL}/iap/status
+    Should Match Regexp    ${reply}    "upload_state": "ready", .*"verify_state": "error", .*"error_reason": "verify"
+    ${reply}=    Http Request    GET    ${URL}/iap/apply
+    Should Be Equal    ${reply}    200 {"ok": false, "reason": "image_not_verified"}
+
+    # the build's own image goes through, and MCUboot installs it
+    ${reply}=    Http Request    GET    ${URL}/iap/prepare
+    ${reply}=    Upload    ${URL}/iap/upload    ${UPDATE}
+    ${reply}=    Http Request    GET    ${URL}/iap/status
+    Should Match Regexp    ${reply}    "verify_state": "verified", "verified": true, "apply_ready": true
+    ${reply}=    Http Request    GET    ${URL}/iap/apply
+    Should Be Equal    ${reply}    200 {"ok": true, "reason": "reboot_requested"}
+    Wait For Line On Uart    upgrade secondary slot -> primary slot    testerId=${CON}
+    Wait For Line On Uart    dummy-device ready (fw ${VERSION})    testerId=${CON}    timeout=120
+    ${reply}=    Http Request    GET    ${URL}/api/version
+    Should Be Equal    ${reply}    200 {"firmware": "${VERSION}", "hw_rev": 1}

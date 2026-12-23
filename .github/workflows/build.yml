@@ -57,6 +57,7 @@ jobs:
             -v "$PWD:/w:ro" -v "$RUNNER_TEMP/robot:/res" -w /w antmicro/renode:1.16.1 \
             renode/smoke-with-tap.sh --results-dir /res \
               --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex \
+              --variable UPDATE:/w/build/app/zephyr/zephyr.signed.bin \
               --variable VERSION:${{ steps.version.outputs.version }}
 
       - name: Upload Robot results

@@ -14,3 +14,10 @@
 &boot_partition {
 	reg = <0x00000000 DT_SIZE_K(128)>;
 };
+
+/* Program the flash a word at a time (the board runs at 3.3 V), not a byte: four times fewer
+ * writes, for the update's upload and MCUboot's copy. MCUboot and the application must agree.
+ */
+&flash0 {
+	write-block-size = <4>;
+};

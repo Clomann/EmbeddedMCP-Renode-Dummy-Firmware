@@ -11,6 +11,7 @@ target_sources(app PRIVATE
   src/console.c
   src/test_api.c
   src/rest.c
+  src/iap.c
 )
 
 # The REST API's static HTTP resources.

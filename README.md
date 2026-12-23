@@ -4,8 +4,8 @@ A small Zephyr application that stands in for a device in EmbeddedMCP's regressi
 (EmbeddedMCP: a generic automation layer for embedded integration tests). It implements the
 same contract as EmbeddedMCP's Python dummy device simulator, so the same scenarios run against
 real firmware in [Renode](https://renode.io): flash and reset through Renode's monitor, a
-console and a text-command test API over UARTs, REST over simulated Ethernet and (from a
-later step) an update with MCUboot.
+console and a text-command test API over UARTs, REST over simulated Ethernet and an update over
+REST with MCUboot.
 
 It doesn't resemble any product, and it has no fault knobs: faults come from outside (Renode
 pauses the CPU, cuts the network, corrupts flash).
@@ -20,7 +20,7 @@ pauses the CPU, cuts the network, corrupts flash).
 |---|---|---|
 | 1 | Console (`usart3`) and test API (`usart2`) | done |
 | 2 | REST over Ethernet | done |
-| 3 | Update over REST with MCUboot | planned |
+| 3 | Update over REST with MCUboot | done |
 
 ## Interfaces
 
@@ -29,6 +29,7 @@ pauses the CPU, cuts the network, corrupts flash).
 | Console | `usart3`, 115200 8N1; Renode socket terminal TCP 3457 | `help`, `version`, `status`, `reboot`; banner `dummy-device ready (fw X.Y.Z)` |
 | Test API | `usart2`, 115200 8N1; Renode socket terminal TCP 3458 | `version`, `status`, `mode <idle\|measure\|sleep>`; `EVT meas t=21 h=40` every 0.2 s in `measure` |
 | REST | Ethernet, `192.0.2.1/24` (gateway `192.0.2.2`), HTTP port 80 | `GET /api/health`, `/api/version`, `/api/status`; `PUT /api/mode` |
+| Update | REST, as above | `GET /iap/prepare`, `POST /iap/upload` (MCUboot's signed image), `GET /iap/status`, `GET /iap/apply` |
 
 Platform: Zephyr v4.5.1, board `nucleo_f429zi`, Renode 1.16.1 with
 `@platforms/boards/stm32f4_discovery-kit.repl`. The version comes from
@@ -52,7 +53,7 @@ Sysbuild builds MCUboot (overwrite-only upgrades, its default signing key) and t
 | File in `build/` | What |
 |---|---|
 | `merged_nucleo_f429zi_stm32f429xx.hex` | the flash image: MCUboot and the signed application |
-| `app/zephyr/zephyr.signed.bin` | the signed application: the update image |
+| `app/zephyr/zephyr.signed.bin` | the update image, for `POST /iap/upload` |
 | `app/zephyr/zephyr.elf` | the application, for symbols |
 
 Flash layout: MCUboot 128 KB at `0x08000000`, slot 0 and slot 1 of 256 KB each at `0x08020000`
@@ -80,9 +81,11 @@ Smoke test (Renode's Robot Framework), with REST through a TAP device in the con
 ```sh
 docker run --rm -u root --cap-add NET_ADMIN --device /dev/net/tun -v "$PWD:/w" -w /w \
   antmicro/renode:1.16.1 renode/smoke-with-tap.sh --results-dir /tmp/res \
-  --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex
+  --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex \
+  --variable UPDATE:/w/build/app/zephyr/zephyr.signed.bin
 ```
 
+The update test installs the build's own signed image (the version stays); it takes about 20 s.
 Without a TAP device: `renode-test renode/smoke.robot --exclude tap ...` in the same image.
 
 ## Release

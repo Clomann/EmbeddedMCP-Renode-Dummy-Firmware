@@ -13,10 +13,10 @@ Build and test on Linux x86_64 in containers (not on a small Mac Docker VM):
 docker build -t dummyfw-build docker
 docker run --rm -v dummyfw-ws:/ws -v "$PWD":/ws/dummy-firmware dummyfw-build sh -c '
   cd /ws && (test -d .west || west init -l dummy-firmware) && west update &&
-  west build -b nucleo_f429zi -d dummy-firmware/build dummy-firmware/app'
+  west build -b nucleo_f429zi --sysbuild -d dummy-firmware/build dummy-firmware/app'
 docker run --rm -u root --cap-add NET_ADMIN --device /dev/net/tun -v "$PWD:/w" -w /w \
   antmicro/renode:1.16.1 renode/smoke-with-tap.sh --results-dir /tmp/res \
-  --variable ELF:/w/build/zephyr/zephyr.elf
+  --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex
 ```
 
 The smoke test must pass before every commit that changes `app/` or `renode/`.

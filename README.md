@@ -36,7 +36,7 @@ Platform: Zephyr v4.5.1, board `nucleo_f429zi`, Renode 1.16.1 with
 
 ## Build
 
-The build runs in a container on Linux x86_64 (the image has west, Zephyr's Python
+The build runs in a container on Linux x86_64 (the image has west, Zephyr's and imgtool's Python
 requirements and the Zephyr SDK 1.0.1 with `arm-zephyr-eabi`). The west workspace lives in a
 Docker volume, so `west update` fetches once:
 
@@ -44,15 +44,24 @@ Docker volume, so `west update` fetches once:
 docker build -t dummyfw-build docker
 docker run --rm -v dummyfw-ws:/ws -v "$PWD":/ws/dummy-firmware dummyfw-build sh -c '
   cd /ws && (test -d .west || west init -l dummy-firmware) && west update &&
-  west build -b nucleo_f429zi -d dummy-firmware/build dummy-firmware/app'
+  west build -b nucleo_f429zi --sysbuild -d dummy-firmware/build dummy-firmware/app'
 ```
 
-The image is `build/zephyr/zephyr.elf`.
+Sysbuild builds MCUboot (overwrite-only upgrades, its default signing key) and the application:
+
+| File in `build/` | What |
+|---|---|
+| `merged_nucleo_f429zi_stm32f429xx.hex` | the flash image: MCUboot and the signed application |
+| `app/zephyr/zephyr.signed.bin` | the signed application: the update image |
+| `app/zephyr/zephyr.elf` | the application, for symbols |
+
+Flash layout: MCUboot 128 KB at `0x08000000`, slot 0 and slot 1 of 256 KB each at `0x08020000`
+and `0x08060000` (the board's partitions, with MCUboot's grown for its RSA code).
 
 ## Run in Renode
 
 ```sh
-renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; runMacro $reset; start'
+renode --disable-xwt -e 'include @renode/dummy.resc; sysbus LoadHEX @build/merged_nucleo_f429zi_stm32f429xx.hex; start'
 nc localhost 3457    # console
 nc localhost 3458    # test API
 ```
@@ -61,15 +70,17 @@ For REST, include `renode/tap.resc` before `start`. It connects the MAC to the h
 device `tap0`, which must exist with the address `192.0.2.2/24` (Linux only; owned by Renode's
 user, or Renode runs as root). Then `curl http://192.0.2.1/api/version`.
 
-`renode/dummy.resc` also works around a bug in Renode's Ethernet MAC model: it raises its
-interrupt while no DMA interrupt is enabled, and Zephyr's driver then hangs in its ISR.
+`renode/dummy.resc` maps the flash at `0x0` as well, as the board booting from flash does, so
+every reset starts MCUboot; a reset loads nothing, and what was written to the flash stays. It
+also works around a bug in Renode's Ethernet MAC model: it raises its interrupt while no DMA
+interrupt is enabled, and Zephyr's driver then hangs in its ISR.
 
 Smoke test (Renode's Robot Framework), with REST through a TAP device in the container:
 
 ```sh
 docker run --rm -u root --cap-add NET_ADMIN --device /dev/net/tun -v "$PWD:/w" -w /w \
   antmicro/renode:1.16.1 renode/smoke-with-tap.sh --results-dir /tmp/res \
-  --variable ELF:/w/build/zephyr/zephyr.elf
+  --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex
 ```
 
 Without a TAP device: `renode-test renode/smoke.robot --exclude tap ...` in the same image.
@@ -78,8 +89,9 @@ Without a TAP device: `renode-test renode/smoke.robot --exclude tap ...` in the 
 
 CI ([.github/workflows/build.yml](.github/workflows/build.yml)) builds every push and runs the
 smoke test. A tag `vX.Y.Z` that matches `app/VERSION` publishes a GitHub release with
-`dummy-firmware-X.Y.Z.elf`, the Renode machine `dummy-firmware-X.Y.Z.resc` (a copy of
-`renode/dummy.resc`) and `SHA256SUMS`. EmbeddedMCP pins a release by URL and SHA-256.
+`dummy-firmware-X.Y.Z.hex` (flash image), `dummy-firmware-X.Y.Z.signed.bin` (update image),
+`dummy-firmware-X.Y.Z.elf` (application), the Renode machine `dummy-firmware-X.Y.Z.resc` (a copy
+of `renode/dummy.resc`) and `SHA256SUMS`. EmbeddedMCP pins a release by URL and SHA-256.
 
 ## License
 

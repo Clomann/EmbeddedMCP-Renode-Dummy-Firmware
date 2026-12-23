@@ -37,12 +37,16 @@ jobs:
             exit 1
           fi
 
+      # imgtool signs the application for MCUboot
+      - name: Install imgtool's requirements
+        run: pip install -r bootloader/mcuboot/scripts/requirements.txt
+
       - name: Build
-        run: west build -b nucleo_f429zi -d dummy-firmware/build dummy-firmware/app
+        run: west build -b nucleo_f429zi --sysbuild -d dummy-firmware/build dummy-firmware/app
 
       - name: Check the version marker
         working-directory: dummy-firmware
-        run: grep -a -q "DUMMYFW_VERSION=${{ steps.version.outputs.version }}" build/zephyr/zephyr.elf
+        run: grep -a -q "DUMMYFW_VERSION=${{ steps.version.outputs.version }}" build/app/zephyr/zephyr.signed.bin
 
       # The same Renode image as on the lab server, with a TAP device for the REST test.
       - name: Renode smoke test
@@ -52,7 +56,7 @@ jobs:
           docker run --rm -u root --cap-add NET_ADMIN --device /dev/net/tun \
             -v "$PWD:/w:ro" -v "$RUNNER_TEMP/robot:/res" -w /w antmicro/renode:1.16.1 \
             renode/smoke-with-tap.sh --results-dir /res \
-              --variable ELF:/w/build/zephyr/zephyr.elf \
+              --variable HEX:/w/build/merged_nucleo_f429zi_stm32f429xx.hex \
               --variable VERSION:${{ steps.version.outputs.version }}
 
       - name: Upload Robot results
@@ -65,9 +69,12 @@ jobs:
       - name: Release assets
         working-directory: dummy-firmware
         run: |
+          v=${{ steps.version.outputs.version }}
           mkdir -p dist
-          cp build/zephyr/zephyr.elf "dist/dummy-firmware-${{ steps.version.outputs.version }}.elf"
-          cp renode/dummy.resc "dist/dummy-firmware-${{ steps.version.outputs.version }}.resc"
+          cp build/merged_nucleo_f429zi_stm32f429xx.hex "dist/dummy-firmware-$v.hex"
+          cp build/app/zephyr/zephyr.signed.bin "dist/dummy-firmware-$v.signed.bin"
+          cp build/app/zephyr/zephyr.elf "dist/dummy-firmware-$v.elf"
+          cp renode/dummy.resc "dist/dummy-firmware-$v.resc"
           (cd dist && sha256sum * > SHA256SUMS)
 
       - uses: actions/upload-artifact@v7.0.2

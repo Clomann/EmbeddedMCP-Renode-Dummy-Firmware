@@ -28,3 +28,10 @@
 &usart6 {
 	status = "disabled";
 };
+
+/* The board's partitions, with MCUboot's partition grown to 128 KB (sysbuild/mcuboot.overlay):
+ * slot0 at 0x20000 and slot1 at 0x60000, 256 KB each.
+ */
+&boot_partition {
+	reg = <0x00000000 DT_SIZE_K(128)>;
+};

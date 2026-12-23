@@ -16,3 +16,6 @@ manifest:
           - cmsis      # CMSIS 5 headers, still referenced by the STM32 HAL
           - cmsis_6    # CMSIS 6, Zephyr's Cortex-M core headers
           - hal_stm32
+          - mcuboot    # the bootloader (SR-IMG-1)
+          - mbedtls    # with tf-psa-crypto: MCUboot's signature, the update's SHA-256 check
+          - tf-psa-crypto

@@ -10,6 +10,14 @@
 mach create "dummy"
 machine LoadPlatformDescription $ORIGIN/dummy.repl
 
+# Renode's Ethernet MAC model raises its IRQ after a write to DMAOMR even while no interrupt
+# is enabled in DMAIER. Zephyr's STM32 driver (HAL API V2) starts the DMA before it enables
+# the interrupts, so its ISR can't clear the cause and runs forever. The ISR reads MACSR
+# first: there the hook drops the line unless an enabled status bit is pending, as the real
+# MAC does. MACSR itself isn't modelled; its warning on every ISR is silenced.
+sysbus AddWatchpointHook 0x40028038 DoubleWord Read "pending = self.ReadDoubleWord(0x40029014) & self.ReadDoubleWord(0x4002901C) & 0x1FFFB; (pending == 0) and self.Machine['sysbus.ethernet'].IRQ.Set(False)"
+logLevel 3 sysbus.ethernet
+
 emulation CreateServerSocketTerminal 3457 "con" false
 connector Connect sysbus.usart3 con
 emulation CreateServerSocketTerminal 3458 "api" false

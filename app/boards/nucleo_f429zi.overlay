@@ -17,6 +17,13 @@
 	status = "okay";
 };
 
+/* A fixed MAC (from the range for documentation, RFC 7042), so ARP caches on the host side
+ * stay valid across boots.
+ */
+&mac {
+	local-mac-address = [00 00 5e 00 53 01];
+};
+
 /* The board enables usart6 (Arduino header); Renode doesn't model it, and nothing uses it. */
 &usart6 {
 	status = "disabled";

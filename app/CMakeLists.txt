@@ -10,4 +10,10 @@ target_sources(app PRIVATE
   src/line_shell.c
   src/console.c
   src/test_api.c
+  src/rest.c
 )
+
+# The REST API's static HTTP resources.
+zephyr_linker_sources(SECTIONS sections-rom.ld)
+zephyr_linker_section(NAME http_resource_desc_dummy_http
+  KVMA RAM_REGION GROUP RODATA_REGION)

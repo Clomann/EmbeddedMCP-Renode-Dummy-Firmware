@@ -10,4 +10,7 @@ void console_write(const char *text);
 /* Test API UART (FR-API). */
 int test_api_start(void);
 
+/* REST API over Ethernet (FR-REST). */
+int rest_start(void);
+
 #endif

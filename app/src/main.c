@@ -36,6 +36,10 @@ int main(void)
 	if (err) {
 		LOG_ERR("test api: %d", err);
 	}
+	err = rest_start();
+	if (err) {
+		LOG_ERR("rest: %d", err);
+	}
 
 	snprintf(line, sizeof(line), "dummy-device ready (fw %s)\r\n" LINE_SHELL_PROMPT, version);
 	console_write(line);

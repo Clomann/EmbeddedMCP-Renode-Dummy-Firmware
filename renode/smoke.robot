@@ -1,29 +1,32 @@
 *** Comments ***
-Renode smoke test (SR-CI-1): boot, banner, the console and the test API. A reply follows
-the previous prompt on the same line, so the keywords allow "> " before it.
+Renode smoke test (SR-CI-1): boot, banner, the console, the test API and (tag tap) one REST
+call. A reply follows the previous prompt on the same line, so the keywords allow "> " before it.
 
-    renode-test renode/smoke.robot --variable ELF:$PWD/build/zephyr/zephyr.elf --variable VERSION:0.1.0
+    renode-test renode/smoke.robot --exclude tap --variable ELF:$PWD/build/zephyr/zephyr.elf
+    renode/smoke-with-tap.sh --variable ELF:...    # with REST: needs root and a TAP device
+
+*** Settings ***
+Library             ${CURDIR}/rest_client.py
 
 *** Variables ***
 ${ELF}              ${CURDIR}/../build/zephyr/zephyr.elf
 ${VERSION}          0.1.0
-${PLATFORM}         @${CURDIR}/dummy.repl
+${URL}              http://192.0.2.1
 
 
 *** Keywords ***
 Create Machine
-    Execute Command    mach create "dummy"
-    Execute Command    machine LoadPlatformDescription ${PLATFORM}
     Execute Command    $bin=@${ELF}
-    Execute Command    macro reset "sysbus LoadELF $bin"
-    Execute Command    runMacro $reset
+    Execute Command    include @${CURDIR}/dummy.resc
     ${con}=    Create Terminal Tester    sysbus.usart3    timeout=10
     ${api}=    Create Terminal Tester    sysbus.usart2    timeout=5
     Set Test Variable    ${CON}    ${con}
     Set Test Variable    ${API}    ${api}
 
 Boot
+    [Arguments]    ${network}=${False}
     Create Machine
+    IF    ${network}    Execute Command    include @${CURDIR}/tap.resc
     Start Emulation
     Wait For Line On Uart    dummy-device ready (fw ${VERSION})    testerId=${CON}
 
@@ -62,3 +65,15 @@ Reboots On Request
     Console Should Answer    reboot    rebooting$
     Wait For Line On Uart    dummy-device ready (fw ${VERSION})    testerId=${CON}
     Test API Should Answer    status    mode=idle uptime_s=\\d+ temp_c=21 hum_pct=40$
+
+Answers REST
+    [Tags]    tap
+    Boot    network=${True}
+    ${reply}=    Http Request    GET    ${URL}/api/version
+    Should Be Equal    ${reply}    200 {"firmware": "${VERSION}", "hw_rev": 1}
+    ${reply}=    Http Request    PUT    ${URL}/api/mode    {"mode": "measure"}
+    Should Be Equal    ${reply}    204
+    ${reply}=    Http Request    GET    ${URL}/api/status
+    Should Match Regexp    ${reply}    ^200 \\{"mode": "measure", "uptime_s": \\d+, "temp_c": 21, "hum_pct": 40\\}$
+    ${reply}=    Http Request    GET    ${URL}/api/nope
+    Should Be Equal    ${reply}    404 {"error": "no such resource /api/nope"}

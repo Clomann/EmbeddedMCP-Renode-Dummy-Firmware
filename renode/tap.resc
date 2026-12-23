@@ -1,0 +1,11 @@
+:name: dummy-device network
+:description: Ethernet for the machine of dummy.resc, through the host's TAP device tap0
+
+# Include after dummy.resc. Renode attaches to an existing tap0 without privileges when the
+# device belongs to Renode's user and carries the host side of the subnet (192.0.2.2/24); the
+# firmware is 192.0.2.1. Without such a device Renode tries to create it and needs root.
+
+emulation CreateSwitch "switch"
+connector Connect sysbus.ethernet switch
+emulation CreateTap "tap0" "tap"
+connector Connect host.tap switch

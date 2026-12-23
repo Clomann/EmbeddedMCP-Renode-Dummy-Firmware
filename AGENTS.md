@@ -14,8 +14,9 @@ docker build -t dummyfw-build docker
 docker run --rm -v dummyfw-ws:/ws -v "$PWD":/ws/dummy-firmware dummyfw-build sh -c '
   cd /ws && (test -d .west || west init -l dummy-firmware) && west update &&
   west build -b nucleo_f429zi -d dummy-firmware/build dummy-firmware/app'
-docker run --rm -v "$PWD:/w" -w /w antmicro/renode:1.16.1 \
-  renode-test renode/smoke.robot --results-dir /tmp/res --variable ELF:/w/build/zephyr/zephyr.elf
+docker run --rm -u root --cap-add NET_ADMIN --device /dev/net/tun -v "$PWD:/w" -w /w \
+  antmicro/renode:1.16.1 renode/smoke-with-tap.sh --results-dir /tmp/res \
+  --variable ELF:/w/build/zephyr/zephyr.elf
 ```
 
 The smoke test must pass before every commit that changes `app/` or `renode/`.

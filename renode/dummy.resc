@@ -1,0 +1,21 @@
+:name: dummy-device
+:description: EmbeddedMCP's dummy firmware on nucleo_f429zi (STM32F4 platform)
+
+# The same machine as EmbeddedMCP's target profile dummy-firmware-renode: console on usart3
+# (TCP 3456). Connect with e.g. `nc localhost 3456`.
+#
+#   renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; start'
+
+mach create "dummy"
+machine LoadPlatformDescription $ORIGIN/dummy.repl
+
+emulation CreateServerSocketTerminal 3456 "con" false
+connector Connect sysbus.usart3 con
+
+$bin?=@build/zephyr/zephyr.elf
+
+macro reset
+"""
+    sysbus LoadELF $bin
+"""
+runMacro $reset

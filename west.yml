@@ -1,0 +1,18 @@
+# West manifest (T2 topology): this repo is the manifest repo. Zephyr is pinned exactly, and
+# only the modules the build needs are imported (SR-PLAT-1, SR-BLD-1).
+manifest:
+  version: "1.2"
+
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.1
+      import:
+        name-allowlist:
+          - cmsis      # CMSIS 5 headers, still referenced by the STM32 HAL
+          - cmsis_6    # CMSIS 6, Zephyr's Cortex-M core headers
+          - hal_stm32

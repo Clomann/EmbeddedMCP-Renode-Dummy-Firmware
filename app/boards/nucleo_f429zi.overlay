@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* The console stays on usart3 (the board's default). */
+
+/* The board enables usart6 (Arduino header); Renode doesn't model it, and nothing uses it. */
+&usart6 {
+	status = "disabled";
+};

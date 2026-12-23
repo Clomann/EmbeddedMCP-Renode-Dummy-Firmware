@@ -3,12 +3,16 @@
 
 # The same machine as EmbeddedMCP's target profile dummy-firmware-renode: console on usart3
 # (TCP 3457), test API on usart2 (TCP 3458), clear of other targets in a shared Renode.
-# Connect with e.g. `nc localhost 3457`.
+# Connect with e.g. `nc localhost 3457`. Self-contained, so a release ships it as
+# dummy-firmware-X.Y.Z.resc next to the ELF.
 #
 #   renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; start'
 
 mach create "dummy"
-machine LoadPlatformDescription $ORIGIN/dummy.repl
+# Renode's STM32F4 platform for Zephyr's nucleo_f429zi. That board clocks the core, and so
+# SysTick, at 168 MHz; the platform assumes 72 MHz, which would stretch every Zephyr timeout
+# by 2.33 in virtual time.
+machine LoadPlatformDescriptionFromString "using \"platforms/boards/stm32f4_discovery-kit.repl\"; nvic: { systickFrequency: 168000000 }"
 
 # Renode's Ethernet MAC model raises its IRQ after a write to DMAOMR even while no interrupt
 # is enabled in DMAIER. Zephyr's STM32 driver (HAL API V2) starts the DMA before it enables

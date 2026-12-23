@@ -1,6 +1,0 @@
-// Renode's STM32F4 platform for Zephyr's nucleo_f429zi. That board clocks the core, and so
-// SysTick, at 168 MHz; the platform assumes 72 MHz, which would stretch every Zephyr timeout
-// by 2.33 in virtual time.
-using "platforms/boards/stm32f4_discovery-kit.repl"
-
-nvic: { systickFrequency: 168000000 }

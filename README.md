@@ -26,8 +26,8 @@ pauses the CPU, cuts the network, corrupts flash).
 
 | Interface | Where | Contract |
 |---|---|---|
-| Console | `usart3`, 115200 8N1; Renode socket terminal TCP 3456 | `help`, `version`, `status`, `reboot`; banner `dummy-device ready (fw X.Y.Z)` |
-| Test API | `usart2`, 115200 8N1; Renode socket terminal TCP 3457 | `version`, `status`, `mode <idle\|measure\|sleep>`; `EVT meas t=21 h=40` every 0.2 s in `measure` |
+| Console | `usart3`, 115200 8N1; Renode socket terminal TCP 3457 | `help`, `version`, `status`, `reboot`; banner `dummy-device ready (fw X.Y.Z)` |
+| Test API | `usart2`, 115200 8N1; Renode socket terminal TCP 3458 | `version`, `status`, `mode <idle\|measure\|sleep>`; `EVT meas t=21 h=40` every 0.2 s in `measure` |
 
 Platform: Zephyr v4.5.1, board `nucleo_f429zi`, Renode 1.16.1 with
 `@platforms/boards/stm32f4_discovery-kit.repl`. The version comes from
@@ -52,8 +52,8 @@ The image is `build/zephyr/zephyr.elf`.
 
 ```sh
 renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; start'
-nc localhost 3456    # console
-nc localhost 3457    # test API
+nc localhost 3457    # console
+nc localhost 3458    # test API
 ```
 
 Smoke test (Renode's Robot Framework):

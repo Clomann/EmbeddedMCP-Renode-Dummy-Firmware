@@ -19,7 +19,10 @@
 #define MODE_MAX 32
 
 static char reply[160];
-static char body[128]; /* the request body (PUT /api/mode), cut at its size */
+/* The body of PUT /api/mode, cut at its size. Only that path's requests collect it, and Zephyr
+ * gives a resource to one client at a time.
+ */
+static char body[128];
 static size_t body_len;
 static const struct http_client_ctx *body_owner;
 
@@ -110,6 +113,7 @@ static int handler(struct http_client_ctx *client, enum http_transaction_status 
 		   const struct http_request_ctx *req, struct http_response_ctx *rsp,
 		   void *user_data)
 {
+	const char *path = (const char *)client->url_buffer;
 	size_t n;
 
 	ARG_UNUSED(user_data);
@@ -120,19 +124,23 @@ static int handler(struct http_client_ctx *client, enum http_transaction_status 
 		}
 		return 0;
 	}
-	if (body_owner != client) {
-		body_owner = client;
-		body_len = 0;
+	if (strcmp(path, "/api/mode") == 0) {
+		if (body_owner != client) {
+			body_owner = client;
+			body_len = 0;
+		}
+		n = MIN(req->data_len, sizeof(body) - 1 - body_len);
+		memcpy(&body[body_len], req->data, n);
+		body_len += n;
+		body[body_len] = '\0';
 	}
-	n = MIN(req->data_len, sizeof(body) - 1 - body_len);
-	memcpy(&body[body_len], req->data, n);
-	body_len += n;
 	if (status == HTTP_SERVER_REQUEST_DATA_MORE) {
 		return 0; /* answer once the whole body is in */
 	}
-	body[body_len] = '\0';
-	body_owner = NULL;
-	route(client->method, (const char *)client->url_buffer, rsp);
+	if (body_owner == client) {
+		body_owner = NULL;
+	}
+	route(client->method, path, rsp);
 	return 0;
 }
 

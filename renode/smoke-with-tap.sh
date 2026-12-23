@@ -8,7 +8,8 @@
 #     --variable ELF:/w/build/zephyr/zephyr.elf
 set -eu
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends iproute2 >/dev/null
+# The Renode image is Ubuntu jammy; its release pocket keeps this version for good.
+apt-get install -y -qq --no-install-recommends iproute2=5.15.0-1ubuntu2 >/dev/null
 ip tuntap add dev tap0 mode tap
 ip addr add 192.0.2.2/24 dev tap0
 ip link set tap0 up

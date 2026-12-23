@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <zephyr/data/json.h>
 #include <zephyr/kernel.h>
 #include <zephyr/net/http/server.h>
 #include <zephyr/net/http/service.h>
@@ -15,8 +16,6 @@
 
 #include "app.h"
 #include "device.h"
-
-#define MODE_MAX 32
 
 static char reply[160];
 /* The body of PUT /api/mode, cut at its size. Only that path's requests collect it, and Zephyr
@@ -34,49 +33,31 @@ static void respond(struct http_response_ctx *rsp, enum http_status status, int 
 	rsp->final_chunk = true;
 }
 
-/* The "mode" member of a flat JSON object; "None" when it is missing or null (as the
- * simulator's str(None)). -EINVAL when the body is not a JSON object.
- */
-static int parse_mode(const char *json, char *mode)
-{
-	const char *p = json;
-	size_t n;
+struct mode_request {
+	char mode[sizeof(body)];
+};
 
-	while (*p == ' ' || *p == '\r' || *p == '\n' || *p == '\t') {
-		p++;
-	}
-	if (*p != '{' && *p != '\0') {
+static const struct json_obj_descr mode_request_descr[] = {
+	JSON_OBJ_DESCR_PRIM(struct mode_request, mode, JSON_TOK_STRING_BUF),
+};
+
+/* The body's "mode" string; "None" for an empty body or one without "mode" (the simulator's
+ * str(None)). -EINVAL when the body is no JSON object or "mode" is no string: the simulator
+ * then answers 400 too, but with Python's own text, or names a non-string mode.
+ */
+static int parse_mode(struct mode_request *req)
+{
+	strcpy(req->mode, "None");
+	if (body_len > 0 && json_obj_parse(body, body_len, mode_request_descr,
+					   ARRAY_SIZE(mode_request_descr), req) < 0) {
 		return -EINVAL;
-	}
-	p = strstr(p, "\"mode\"");
-	if (p == NULL) {
-		strcpy(mode, "None");
-		return 0;
-	}
-	p += strlen("\"mode\"");
-	p += strspn(p, " \t");
-	if (*p++ != ':') {
-		return -EINVAL;
-	}
-	p += strspn(p, " \t");
-	if (*p == '"') {
-		p++;
-		n = strcspn(p, "\"\\");
-	} else {
-		n = strcspn(p, " \t,}");
-	}
-	n = MIN(n, MODE_MAX - 1);
-	memcpy(mode, p, n);
-	mode[n] = '\0';
-	if (strcmp(mode, "null") == 0) {
-		strcpy(mode, "None");
 	}
 	return 0;
 }
 
 static void route(enum http_method method, const char *path, struct http_response_ctx *rsp)
 {
-	char mode[MODE_MAX];
+	struct mode_request req;
 
 	if (method == HTTP_GET && strcmp(path, "/api/health") == 0) {
 		respond(rsp, HTTP_200_OK, snprintf(reply, sizeof(reply), "{\"ok\": true}"));
@@ -92,13 +73,13 @@ static void route(enum http_method method, const char *path, struct http_respons
 				 dummy_mode_name(), dummy_uptime_ms() / 1000U, DUMMY_TEMP_C,
 				 DUMMY_HUM_PCT));
 	} else if (method == HTTP_PUT && strcmp(path, "/api/mode") == 0) {
-		if (parse_mode(body, mode) != 0) {
+		if (parse_mode(&req) != 0) {
 			respond(rsp, HTTP_400_BAD_REQUEST,
 				snprintf(reply, sizeof(reply), "{\"error\": \"invalid JSON\"}"));
-		} else if (dummy_set_mode(mode) != 0) {
+		} else if (dummy_set_mode(req.mode) != 0) {
 			respond(rsp, HTTP_400_BAD_REQUEST,
 				snprintf(reply, sizeof(reply),
-					 "{\"error\": \"invalid mode '%s'\"}", mode));
+					 "{\"error\": \"invalid mode '%s'\"}", req.mode));
 		} else {
 			respond(rsp, HTTP_204_NO_CONTENT, 0);
 		}

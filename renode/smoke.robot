@@ -77,3 +77,5 @@ Answers REST
     Should Match Regexp    ${reply}    ^200 \\{"mode": "measure", "uptime_s": \\d+, "temp_c": 21, "hum_pct": 40\\}$
     ${reply}=    Http Request    GET    ${URL}/api/nope
     Should Be Equal    ${reply}    404 {"error": "no such resource /api/nope"}
+    ${reply}=    Http Request    PUT    ${URL}/api/mode    {"mode": "idle"
+    Should Be Equal    ${reply}    400 {"error": "invalid JSON"}

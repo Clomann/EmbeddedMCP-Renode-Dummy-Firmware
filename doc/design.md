@@ -85,7 +85,7 @@ EmbeddedMCP-Renode-Dummy-Firmware/
 │       ├── rest.c       step 2: /api/* (FR-REST)
 │       └── iap.c        step 3: /iap/* (FR-IAP)
 ├── renode/
-│   ├── dummy.resc       the machine for humans and CI (same commands as EmbeddedMCP's profile)
+│   ├── dummy.resc       the machine, for humans, CI and EmbeddedMCP's profile (released)
 │   └── smoke.robot      Renode's Robot Framework test
 └── .github/workflows/build.yml
 ```
@@ -161,7 +161,9 @@ log on `usart2`). Disable the Zephyr shell.
 The machine is in [renode/dummy.resc](../renode/dummy.resc) (the board, the SysTick fix, the
 UARTs' socket terminals, a workaround for Renode's MAC interrupt) and
 [renode/tap.resc](../renode/tap.resc): a switch that connects the MAC to the host's `tap0`.
-EmbeddedMCP's target profile runs the same commands as its `setup`.
+It loads no image itself, so that EmbeddedMCP's target profile can include the released copy to
+create the machine before the first flash; the profile adds the TAP lines, which depend on the
+bench.
 
 `CreateTap` attaches to an existing `tap0` that the host created for the Renode user (192.0.2.2/24,
 e.g. in the Renode container's entrypoint); then Renode itself needs no privileges. CI runs Renode

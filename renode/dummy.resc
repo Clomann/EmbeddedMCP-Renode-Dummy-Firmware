@@ -6,7 +6,10 @@
 # Connect with e.g. `nc localhost 3457`. Self-contained, so a release ships it as
 # dummy-firmware-X.Y.Z.resc next to the ELF.
 #
-#   renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; start'
+#   renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; runMacro $reset; start'
+#
+# It loads no image itself: EmbeddedMCP includes it to create the machine before the first
+# flash, when there is no image yet. The reset macro loads $bin on every reset, once it is set.
 
 mach create "dummy"
 # Renode's STM32F4 platform for Zephyr's nucleo_f429zi. That board clocks the core, and so
@@ -27,10 +30,7 @@ connector Connect sysbus.usart3 con
 emulation CreateServerSocketTerminal 3458 "api" false
 connector Connect sysbus.usart2 api
 
-$bin?=@build/zephyr/zephyr.elf
-
 macro reset
 """
     sysbus LoadELF $bin
 """
-runMacro $reset

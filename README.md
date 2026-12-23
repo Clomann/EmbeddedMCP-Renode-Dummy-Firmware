@@ -52,7 +52,7 @@ The image is `build/zephyr/zephyr.elf`.
 ## Run in Renode
 
 ```sh
-renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; start'
+renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; runMacro $reset; start'
 nc localhost 3457    # console
 nc localhost 3458    # test API
 ```

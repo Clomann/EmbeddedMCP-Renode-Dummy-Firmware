@@ -18,6 +18,7 @@ ${URL}              http://192.0.2.1
 Create Machine
     Execute Command    $bin=@${ELF}
     Execute Command    include @${CURDIR}/dummy.resc
+    Execute Command    runMacro $reset
     ${con}=    Create Terminal Tester    sysbus.usart3    timeout=10
     ${api}=    Create Terminal Tester    sysbus.usart2    timeout=5
     Set Test Variable    ${CON}    ${con}

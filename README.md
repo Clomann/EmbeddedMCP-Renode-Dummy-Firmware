@@ -78,7 +78,8 @@ Without a TAP device: `renode-test renode/smoke.robot --exclude tap ...` in the 
 
 CI ([.github/workflows/build.yml](.github/workflows/build.yml)) builds every push and runs the
 smoke test. A tag `vX.Y.Z` that matches `app/VERSION` publishes a GitHub release with
-`dummy-firmware-X.Y.Z.elf` and `SHA256SUMS`. EmbeddedMCP pins a release by URL and SHA-256.
+`dummy-firmware-X.Y.Z.elf`, the Renode machine `dummy-firmware-X.Y.Z.resc` (a copy of
+`renode/dummy.resc`) and `SHA256SUMS`. EmbeddedMCP pins a release by URL and SHA-256.
 
 ## License
 

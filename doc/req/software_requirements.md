@@ -39,7 +39,7 @@ How the dummy firmware is built, packaged, released and kept simple. What it doe
 |---|---|
 | SR-CI-1 | Every push builds the firmware and runs a Renode smoke test: boot, banner (FR-CON-1), one test API command, from step 2 one REST call. |
 | SR-CI-2 | A tag `vX.Y.Z` must equal `app/VERSION`, otherwise the release fails. |
-| SR-CI-3 | A tag publishes a GitHub release: in steps 1–2 `dummy-firmware-X.Y.Z.elf`; from step 3 `dummy-firmware-X.Y.Z.hex` (flash image), `dummy-firmware-X.Y.Z.signed.bin` (update image), `dummy-firmware-X.Y.Z.elf` (application, for symbols) and `SHA256SUMS`. |
+| SR-CI-3 | A tag publishes a GitHub release: `dummy-firmware-X.Y.Z.resc` (the Renode machine, `renode/dummy.resc`); in steps 1–2 `dummy-firmware-X.Y.Z.elf`; from step 3 `dummy-firmware-X.Y.Z.hex` (flash image), `dummy-firmware-X.Y.Z.signed.bin` (update image), `dummy-firmware-X.Y.Z.elf` (application, for symbols) and `SHA256SUMS`. |
 | SR-CI-4 | Every GitHub Action is pinned to a release. CI needs no secrets. |
 | SR-REL-1 | EmbeddedMCP consumes releases only, pinned by URL and SHA-256. There is no submodule and no source dependency. |
 

@@ -67,6 +67,7 @@ jobs:
         run: |
           mkdir -p dist
           cp build/zephyr/zephyr.elf "dist/dummy-firmware-${{ steps.version.outputs.version }}.elf"
+          cp renode/dummy.resc "dist/dummy-firmware-${{ steps.version.outputs.version }}.resc"
           (cd dist && sha256sum * > SHA256SUMS)
 
       - uses: actions/upload-artifact@v7.0.2

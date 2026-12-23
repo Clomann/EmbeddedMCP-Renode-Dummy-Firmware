@@ -1,7 +1,7 @@
-# Dummy firmware for EmbeddedMCP's Renode bench: handoff and design
+# Dummy firmware for EmbeddedMCP's Renode bench: design
 
-Handoff document, 2026-12-23. It is written for the session that builds this firmware; it
-assumes no context from the session that planned it. The requirements are in
+Written on 2026-12-23, before step 1, for whoever builds this firmware; it assumes no other
+context. The requirements are in
 [req/functional_requirements.md](req/functional_requirements.md) (FR-...) and
 [req/software_requirements.md](req/software_requirements.md) (SR-...).
 
@@ -41,20 +41,19 @@ Made with the maintainer before step 1:
   SHA-256, as `test_renode.py` pins Zephyr's `shell_module` today. A firmware change reaches
   EmbeddedMCP as a pin bump; two releases make an A/B pair.
 - License **Apache-2.0** (same as Zephyr).
-- Zephyr: the **newest release**. At handoff that is `v4.5.1`, Zephyr SDK `v1.0.1`; check again
-  when starting and pin exact versions.
+- Zephyr: the **newest release**. Pinned: `v4.5.1`, Zephyr SDK `v1.0.1` (in `west.yml`,
+  `docker/Dockerfile` and the workflow).
 - Board `nucleo_f429zi` (section 4.2).
 - Work in three steps (section 7); each ends with an EmbeddedMCP scenario passing against the
   firmware in Renode.
 
 ## 3. Ground rules
 
-- **Don't push** this repo until the maintainer says so. Commit locally: Conventional Commits,
-  the smallest semantically coherent change per commit, no attribution or co-author lines.
 - Keep everything **generic**: nothing that describes a real product, here or in EmbeddedMCP's
   architecture docs. The IAP endpoint shape (FR-IAP) is already part of EmbeddedMCP's generic
   dummy profile, so it's fine.
 - Tests: prefer few end-to-end and A/B scenarios over many unit tests.
+- Commits and pushing: see [AGENTS.md](../AGENTS.md).
 
 ## 4. Design
 
@@ -159,24 +158,14 @@ log on `usart2`). Disable the Zephyr shell.
 
 ### 4.6 Renode machine
 
-The commands, run when Renode has no machine yet:
+The machine is in [renode/dummy.resc](../renode/dummy.resc) (the board, the SysTick fix, the
+UARTs' socket terminals, a workaround for Renode's MAC interrupt) and
+[renode/tap.resc](../renode/tap.resc): a switch that connects the MAC to the host's `tap0`.
+EmbeddedMCP's target profile runs the same commands as its `setup`.
 
-```
-mach create "dummy"
-machine LoadPlatformDescription @platforms/boards/stm32f4_discovery-kit.repl
-emulation CreateServerSocketTerminal 3456 "con" false
-connector Connect sysbus.usart3 con
-emulation CreateServerSocketTerminal 3457 "api" false
-connector Connect sysbus.usart2 api
-emulation CreateSwitch "switch"
-connector Connect sysbus.ethernet switch
-emulation CreateTap "tap0" "tap"
-connector Connect host.tap switch
-```
-
-`CreateTap` attaches to an existing `tap0` that the host created for the Renode user (e.g. in the
-Renode container's entrypoint); then Renode itself needs no privileges. On a plain Renode (e.g. CI) the TAP isn't
-needed: the smoke test can use Renode's own network server or skip REST.
+`CreateTap` attaches to an existing `tap0` that the host created for the Renode user (192.0.2.2/24,
+e.g. in the Renode container's entrypoint); then Renode itself needs no privileges. CI runs Renode
+as root and creates the TAP device itself (`renode/smoke-with-tap.sh`).
 
 Flashing (done by EmbeddedMCP's `renode` backend): `pause`, `$bin=@<path>`, load, `machine
 Reset`, `start`. The backend today loads ELF only and relies on the platform script's
@@ -200,8 +189,8 @@ Pin every action to a release tag. No secrets are needed.
 
 - Build in a container on a Linux x86_64 host, not in a small Docker VM. Either Zephyr's CI image
   (`ghcr.io/zephyrproject-rtos/ci`, large) or a Python image plus `west` and the Zephyr SDK
-  minimal bundle with only `arm-zephyr-eabi`. Keep the west workspace in a Docker volume so
-  `west update` runs once.
+  minimal bundle with only `arm-zephyr-eabi` (`docker/Dockerfile`). Keep the west workspace in a
+  Docker volume so `west update` runs once.
 - Run in Renode: a throwaway Renode container with a TAP device, on a private network with a test
   container: `--cap-add NET_ADMIN --device /dev/net/tun`, plus a port forward to 192.0.2.1:80.
 - EmbeddedMCP's Renode tests run in a `python:3.12-slim` container on the same private network,

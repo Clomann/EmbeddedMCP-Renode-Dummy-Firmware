@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* MCUboot's own overlay (this file replaces MCUboot's app.overlay): it runs from the boot
+ * partition. With its default RSA key it needs more than the board's 32 KB, so the partition
+ * takes the first 128 KB (sectors 0 to 4), up to slot0 at 0x20000; as in the application's
+ * overlay.
+ */
+/ {
+	chosen {
+		zephyr,code-partition = &boot_partition;
+	};
+};
+
+&boot_partition {
+	reg = <0x00000000 DT_SIZE_K(128)>;
+};
+
+/* Program the flash a word at a time (the board runs at 3.3 V), not a byte: four times fewer
+ * writes, for the update's upload and MCUboot's copy. MCUboot and the application must agree.
+ */
+&flash0 {
+	write-block-size = <4>;
+};

@@ -28,3 +28,17 @@
 &usart6 {
 	status = "disabled";
 };
+
+/* The board's partitions, with MCUboot's partition grown to 128 KB (sysbuild/mcuboot.overlay):
+ * slot0 at 0x20000 and slot1 at 0x60000, 256 KB each.
+ */
+&boot_partition {
+	reg = <0x00000000 DT_SIZE_K(128)>;
+};
+
+/* Program the flash a word at a time (the board runs at 3.3 V), not a byte: four times fewer
+ * writes, for the update's upload and MCUboot's copy. MCUboot and the application must agree.
+ */
+&flash0 {
+	write-block-size = <4>;
+};

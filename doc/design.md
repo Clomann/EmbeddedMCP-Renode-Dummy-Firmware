@@ -68,14 +68,15 @@ EmbeddedMCP-Renode-Dummy-Firmware/
 │   ├── design.md        this document
 │   └── req/             functional_requirements.md, software_requirements.md
 ├── west.yml             manifest (T2: this repo is the manifest repo): zephyr pinned, name-allowlist
-│                        with only the modules needed (cmsis, hal_stm32, from step 3 mcuboot)
+│                        with only the modules needed (cmsis, hal_stm32, mcuboot, mbedtls and
+│                        tf-psa-crypto for SHA-256)
 ├── app/
 │   ├── CMakeLists.txt
 │   ├── VERSION          Zephyr's app version file; the single source of the version
 │   ├── prj.conf
-│   ├── sysbuild.conf    step 3: SB_CONFIG_BOOTLOADER_MCUBOOT=y
-│   ├── sysbuild/mcuboot.conf   step 3: overwrite-only upgrade
-│   ├── boards/nucleo_f429zi.overlay   test API UART, partitions (step 3)
+│   ├── sysbuild.conf    MCUboot, overwrite-only upgrade, the merged hex
+│   ├── sysbuild/mcuboot.overlay   MCUboot's partition and flash write size
+│   ├── boards/nucleo_f429zi.overlay   test API UART, MAC address, partition, flash write size
 │   └── src/
 │       ├── main.c       start-up, version marker, banner
 │       ├── device.c/.h  the device model (FR-DEV)
@@ -134,32 +135,44 @@ log on `usart2`). Disable the Zephyr shell.
 
 ### 4.5 MCUboot and the update
 
-- Sysbuild with MCUboot; **overwrite-only** upgrade (`CONFIG_BOOT_UPGRADE_ONLY=y`): the STM32F4's
-  uneven sector sizes make swap modes awkward, and the contract needs no revert. The application
-  doesn't need to confirm images.
-- Partitions in the overlay: boot, slot0 and slot1 of equal size on 128 KB sectors of the
-  2 MB flash (e.g. 128 KB boot, 2 × 768 KB slots); keep the application well below a slot.
+- Sysbuild with MCUboot; **overwrite-only** upgrade (`SB_CONFIG_MCUBOOT_MODE_OVERWRITE_ONLY`):
+  the STM32F4's uneven sector sizes make swap modes awkward, and the contract needs no revert.
+  The application doesn't need to confirm images.
+- Partitions: the board's, slot0 at `0x20000` and slot1 at `0x60000`, 256 KB each on 128 KB
+  sectors; the application (about 120 KB) stays well below a slot. MCUboot with its default RSA
+  key doesn't fit the board's 32 KB boot partition, so both overlays grow it to 128 KB, up to
+  slot0 (`sysbuild/mcuboot.overlay` replaces MCUboot's own `app.overlay`, so it also names the
+  boot partition as MCUboot's code partition).
+- The flash is programmed a word at a time (`write-block-size = <4>` in both overlays; valid at
+  3.3 V) instead of the SoC default of a byte: Renode handles every program operation as a few
+  register accesses, and four times fewer of them shorten the upload and MCUboot's copy.
 - Default signing key from MCUboot is fine (FR-NO-3); the build's `zephyr.signed.bin`
-  is the update image, the merged hex the flash image.
+  is the update image, the merged hex (`SB_CONFIG_MERGED_HEX_FILES`) the flash image.
 - `iap.c`:
-  - prepare: `boot_erase_img_bank(slot1)` (or `flash_area_erase`)
-  - upload: `flash_img_init` / `flash_img_buffered_write` per received chunk, the counter after
-    each flash write; the final flush when `Content-Length` is reached
-  - verify: read the header with `boot_read_bank_header`, check magic and sizes, compute SHA-256
-    over header plus image and compare with the TLV (PSA crypto or `mbedtls`)
+  - prepare: `boot_erase_img_bank(slot1)`
+  - upload: `flash_img_init_id` / `flash_img_buffered_write` per received chunk, the counter
+    (`flash_img_bytes_written`) after each, the final flush with the last chunk. Zephyr's
+    HTTP/1 server leaves `content_len` unset; the total is the first chunk plus what the parser
+    still expects. A connection that drops mid-upload reaches the handler as
+    `HTTP_SERVER_TRANSACTION_ABORTED`.
+  - verify: read MCUboot's header (magic, header and image size, protected TLV size), check
+    that the TLV area ends where the upload ended, find the SHA-256 TLV and compare it with
+    `flash_img_check` over header, image and protected TLVs (PSA crypto)
   - apply: `boot_request_upgrade(BOOT_UPGRADE_PERMANENT)`, send the reply, `sys_reboot` after
-    about 100 ms from a delayable work item
+    100 ms from a delayable work item
+  - The update's state is `iap.c`'s own, as the simulator keeps it in `iap.py`.
 - Version marker in `main.c`: `__used const char version_marker[] = "DUMMYFW_VERSION="
   APP_VERSION_STRING;`. Check after the build that `grep -a DUMMYFW_VERSION= zephyr.signed.bin`
   finds it (no compression of the image).
-- Risk: Renode's `STM32F4_FlashController` must support erase and program the way Zephyr's STM32
-  flash driver does them. Check this first in step 3 with a tiny write test before writing
-  `iap.c`.
+- Renode's `STM32F4_FlashController` erases and programs the way Zephyr's STM32 flash driver
+  does them (checked first with a write test: erase, program and read back in slot1). It doesn't
+  model the `PG` bit or the caches' bits and warns about them; the machine silences that.
 
 ### 4.6 Renode machine
 
 The machine is in [renode/dummy.resc](../renode/dummy.resc) (the board, the SysTick fix, the
-UARTs' socket terminals, a workaround for Renode's MAC interrupt) and
+flash mapped at `0x0` as well, the UARTs' socket terminals, a workaround for Renode's MAC
+interrupt) and
 [renode/tap.resc](../renode/tap.resc): a switch that connects the MAC to the host's `tap0`.
 It loads no image itself, so that EmbeddedMCP's target profile can include the released copy to
 create the machine before the first flash; the profile adds the TAP lines, which depend on the
@@ -169,9 +182,13 @@ bench.
 e.g. in the Renode container's entrypoint); then Renode itself needs no privileges. CI runs Renode
 as root and creates the TAP device itself (`renode/smoke-with-tap.sh`).
 
-Flashing (done by EmbeddedMCP's `renode` backend): `pause`, `$bin=@<path>`, load, `machine
-Reset`, `start`. The backend today loads ELF only and relies on the platform script's
-`macro reset` to reload `$bin`; see 6.1 for the changes step 3 needs.
+Flashing (done by EmbeddedMCP's `renode` backend): `pause`, `$bin=@<path>`, `sysbus LoadHEX
+$bin`, `machine Reset`, `start`. The flash keeps what was written to it across resets, as a real
+one does, and a reset loads nothing: an update that MCUboot installed survives the next reset.
+After a reset Renode's Cortex-M reads its vector table at `VTOR`, which a reset sets to 0; the
+board maps its flash there when it boots from flash, Renode's platform doesn't, so the machine
+adds `0x0` to the flash's registrations. (An ELF image doesn't need this: Renode guesses the
+vector table from the ELF it loads, which is why the backend reloads an ELF on every reset.)
 
 ### 4.7 CI
 
@@ -207,9 +224,10 @@ Pin every action to a release tag. No secrets are needed.
 
 - Accept `.hex` images as well as `.elf` (`sysbus LoadHEX`), since MCUboot plus application is a
   merged hex.
-- Define `macro reset` at flash time to match the image format (`sysbus LoadELF $bin` or
-  `sysbus LoadHEX $bin`), instead of relying on the platform script, so targets need no script of
-  their own.
+- Define `macro reset` at flash time to match the image format, instead of relying on the
+  platform script, so targets need no script of their own: an ELF is loaded again
+  (`sysbus LoadELF $bin`), a hex image isn't (an empty macro), so that the flash keeps what the
+  firmware wrote to it (4.6).
 - Allow a target without `script`: when Renode has no machine, run `setup` alone and require a
   machine afterwards. Then the machine of 4.6 lives entirely in the target profile.
 
@@ -274,8 +292,8 @@ can only be tried after the first push, with the maintainer's OK).
 | Topic | What to do |
 |---|---|
 | Newest Zephyr's STM32 Ethernet driver vs. Renode's MAC model | check first in step 2 with Zephyr's echo server sample (4.2) |
-| Renode's flash controller and MCUboot | write test first in step 3 (4.5) |
-| HTTP server serving `/iap/status` during an upload | test early in step 3 with a slow client |
+| Renode's flash controller and MCUboot | works (4.5). Programming is slow in Renode: with word writes an upload of 120 KB takes 3–5 s and MCUboot's copy about 4 s on an idle host (with byte writes on a busy one, about a minute each) |
+| HTTP server serving `/iap/status` during an upload | works: EmbeddedMCP polls it for the upload's progress |
 | Virtual time vs. timeouts | EmbeddedMCP's timeouts are wall-clock; if Renode runs slower, raise them in the profile, not in code |
 | CI Renode without TAP | smoke test over UART only, or Renode's network server; decide in step 2 |
 | Where release URLs point before the first push | local builds and file paths until the maintainer allows the push; then pin the release URLs |

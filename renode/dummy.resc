@@ -4,18 +4,21 @@
 # The same machine as EmbeddedMCP's target profile dummy-firmware-renode: console on usart3
 # (TCP 3457), test API on usart2 (TCP 3458), clear of other targets in a shared Renode.
 # Connect with e.g. `nc localhost 3457`. Self-contained, so a release ships it as
-# dummy-firmware-X.Y.Z.resc next to the ELF.
+# dummy-firmware-X.Y.Z.resc next to the images.
 #
-#   renode --disable-xwt -e '$bin=@build/zephyr/zephyr.elf; include @renode/dummy.resc; runMacro $reset; start'
+#   renode --disable-xwt -e 'include @renode/dummy.resc; sysbus LoadHEX @build/merged_nucleo_f429zi_stm32f429xx.hex; start'
 #
 # It loads no image itself: EmbeddedMCP includes it to create the machine before the first
-# flash, when there is no image yet. The reset macro loads $bin on every reset, once it is set.
+# flash, when there is no image yet. The flash image is a hex file with MCUboot and the
+# application. Like a real flash it keeps its content across resets, so an update that MCUboot
+# installed survives them: a reset loads nothing.
 
 mach create "dummy"
 # Renode's STM32F4 platform for Zephyr's nucleo_f429zi. That board clocks the core, and so
 # SysTick, at 168 MHz; the platform assumes 72 MHz, which would stretch every Zephyr timeout
-# by 2.33 in virtual time.
-machine LoadPlatformDescriptionFromString "using \"platforms/boards/stm32f4_discovery-kit.repl\"; nvic: { systickFrequency: 168000000 }"
+# by 2.33 in virtual time. The flash also appears at 0x0, as on the board booting from flash
+# (BOOT0 low): after every reset the core reads its vector table there, MCUboot's.
+machine LoadPlatformDescriptionFromString "using \"platforms/boards/stm32f4_discovery-kit.repl\"; nvic: { systickFrequency: 168000000 }; flash: @ { sysbus 0x08000000; sysbus 0x0 }"
 
 # Renode's Ethernet MAC model raises its IRQ after a write to DMAOMR even while no interrupt
 # is enabled in DMAIER. Zephyr's STM32 driver (HAL API V2) starts the DMA before it enables
@@ -24,13 +27,11 @@ machine LoadPlatformDescriptionFromString "using \"platforms/boards/stm32f4_disc
 # MAC does. MACSR itself isn't modelled; its warning on every ISR is silenced.
 sysbus AddWatchpointHook 0x40028038 DoubleWord Read "pending = self.ReadDoubleWord(0x40029014) & self.ReadDoubleWord(0x4002901C) & 0x1FFFB; (pending == 0) and self.Machine['sysbus.ethernet'].IRQ.Set(False)"
 logLevel 3 sysbus.ethernet
+# Zephyr's flash driver sets bits the flash controller model doesn't know (PG, the caches);
+# erase and program work all the same.
+logLevel 3 sysbus.flash_controller
 
 emulation CreateServerSocketTerminal 3457 "con" false
 connector Connect sysbus.usart3 con
 emulation CreateServerSocketTerminal 3458 "api" false
 connector Connect sysbus.usart2 api
-
-macro reset
-"""
-    sysbus LoadELF $bin
-"""

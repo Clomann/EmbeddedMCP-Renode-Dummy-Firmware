@@ -292,6 +292,7 @@ can only be tried after the first push, with the maintainer's OK).
 | Topic | What to do |
 |---|---|
 | Newest Zephyr's STM32 Ethernet driver vs. Renode's MAC model | check first in step 2 with Zephyr's echo server sample (4.2) |
+| Renode's MAC model across a reset | it keeps its DMA status and IRQ line, so a reset while a received frame waits leaves the firmware off the network; `renode/dummy.resc` clears the status when the driver resets the DMA. Found by EmbeddedMCP's power cuts during an update (2 of 6 cuts; 12 of 12 with the hook) |
 | Renode's flash controller and MCUboot | works (4.5). Programming is slow in Renode: with word writes an upload of 120 KB takes 3–5 s and MCUboot's copy about 4 s on an idle host (with byte writes on a busy one, about a minute each) |
 | HTTP server serving `/iap/status` during an upload | works: EmbeddedMCP polls it for the upload's progress |
 | Virtual time vs. timeouts | EmbeddedMCP's timeouts are wall-clock; if Renode runs slower, raise them in the profile, not in code |

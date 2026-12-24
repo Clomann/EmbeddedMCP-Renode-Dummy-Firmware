@@ -13,7 +13,7 @@ Library             ${CURDIR}/rest_client.py
 *** Variables ***
 ${HEX}              ${CURDIR}/../build/merged_nucleo_f429zi_stm32f429xx.hex
 ${UPDATE}           ${CURDIR}/../build/app/zephyr/zephyr.signed.bin
-${VERSION}          0.2.0
+${VERSION}          0.3.0
 ${URL}              http://192.0.2.1
 
 

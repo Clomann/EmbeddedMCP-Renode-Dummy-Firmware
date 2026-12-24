@@ -27,6 +27,13 @@ machine LoadPlatformDescriptionFromString "using \"platforms/boards/stm32f4_disc
 # MAC does. MACSR itself isn't modelled; its warning on every ISR is silenced.
 sysbus AddWatchpointHook 0x40028038 DoubleWord Read "pending = self.ReadDoubleWord(0x40029014) & self.ReadDoubleWord(0x4002901C) & 0x1FFFB; (pending == 0) and self.Machine['sysbus.ethernet'].IRQ.Set(False)"
 logLevel 3 sysbus.ethernet
+# The MAC model also keeps its DMA status (DMASR) and its IRQ line across a reset, the DMA's
+# software reset included. A reset while a received frame waits for the driver (a power cut
+# during an upload) leaves the receive status set: the MAC queues every later frame, the
+# interrupt controller, being reset, never sees the line rise again, and the firmware stays off
+# the network. When the driver resets the DMA (DMABMR's SR bit), the hook clears the status
+# (write 1 to clear), as the reset does on the chip.
+sysbus AddWatchpointHook 0x40029000 DoubleWord Write "(value & 1) and self.WriteDoubleWord(0x40029014, 0x1FFFF)"
 # Zephyr's flash driver sets bits the flash controller model doesn't know (PG, the caches);
 # erase and program work all the same.
 logLevel 3 sysbus.flash_controller
